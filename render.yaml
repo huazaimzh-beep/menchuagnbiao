@@ -1,0 +1,7 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: menchuagnbiao
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /

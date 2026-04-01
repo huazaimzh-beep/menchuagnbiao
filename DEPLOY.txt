@@ -1,0 +1,40 @@
+门窗表统计 — 公网部署说明（生成所有人可访问的链接）
+================================================
+
+已包含：Dockerfile、gunicorn、render.yaml、railway.json
+
+一、本地用 Docker 试跑
+----------------------
+在项目根目录（含 Dockerfile 的目录）执行：
+
+  docker build -t menchuagnbiao .
+  docker run -p 8080:8080 -e PORT=8080 menchuagnbiao
+
+浏览器打开：http://localhost:8080/
+
+二、Render（国外，免费档有休眠）
+------------------------------
+1. 注册 https://render.com ，建议把代码同步到 GitHub（Render 对 Gitee 支持有限）。
+2. New → Web Service → 连接仓库。
+3. Runtime 选 Docker，或上传 Blueprint 使用根目录 render.yaml。
+4. 部署完成后，控制台会给出 https://xxx.onrender.com 公网地址。
+
+三、Railway（国外，按量计费，有试用额度）
+----------------------------------------
+1. 注册 https://railway.app
+2. New Project → Deploy from GitHub repo（或 Docker Hub）。
+3. 根目录已有 Dockerfile，会自动构建。
+4. Settings → Networking → Generate Domain，得到公网 URL。
+
+四、国内云（稳定、低延迟）
+--------------------------
+可将本仓库部署到：腾讯云轻量 / 阿里云 ECS / 华为云等：
+1. 安装 Docker，拉取或 git clone 本项目。
+2. 同上 docker build && docker run，或用 docker-compose。
+3. 在安全组放行端口，用云厂商分配的公网 IP + 端口访问；可再绑定备案域名。
+
+五、注意
+--------
+- 上传的 DXF 存在服务器本地 uploads 目录；容器重启后可能被清空（无持久卷时）。
+  需要长期保留文件时，请挂载卷或使用对象存储（后续可再改代码）。
+- 生产环境请勿将 FLASK_DEBUG=1。

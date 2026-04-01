@@ -1,0 +1,8 @@
+.git
+.gitignore
+**/__pycache__
+**/*.pyc
+web/uploads
+*.md
+0047-3*.xlsx
+*.jpg

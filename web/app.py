@@ -657,8 +657,11 @@ def export_excel():
 
         for fi in range(num_floors):
             col = floor_col_start + fi
+            # IFERROR: no match on a floor sheet -> 0 instead of #N/A
             c = ws_sum.cell(row=row, column=col,
-                            value=f"=VLOOKUP(B{row},'{floor_names[fi]}'!$A:$B,2,FALSE)")
+                            value=(
+                                f"=IFERROR(VLOOKUP(B{row},'{floor_names[fi]}'!$A:$B,2,FALSE),0)"
+                            ))
             c.font = cell_font; c.alignment = center; c.border = border
 
         tc, te = floor_col_start, floor_col_start + num_floors - 1
@@ -708,4 +711,6 @@ def export_excel():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5001)
+    port = int(os.environ.get('PORT', '5001'))
+    debug = os.environ.get('FLASK_DEBUG', '0') == '1'
+    app.run(debug=debug, host='0.0.0.0', port=port)
