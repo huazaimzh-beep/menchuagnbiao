@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>门窗表统计工具</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f1117; --surface: #1a1d27; --surface2: #252836;
+  --border: #2e3244; --text: #e4e6ef; --text2: #8b8fa3;
+  --accent: #4f7df9; --accent-hover: #6b93ff;
+  --green: #34d399; --green2: #059669; --orange: #f59e0b; --red: #ef4444;
+  --radius: 8px;
+}
+body { font-family: -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+.header { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); gap: 10px; }
+.header-title { font-size: 17px; font-weight: 700; white-space: nowrap; }
+.project-input { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: var(--radius); font-size: 14px; width: 240px; }
+.header-actions { display: flex; gap: 6px; align-items: center; }
+
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 7px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface2); color: var(--text); font-size: 14px; cursor: pointer; white-space: nowrap; transition: .15s; }
+.btn:hover { background: var(--border); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-green { background: var(--green2); border-color: var(--green2); color: #fff; }
+.btn-green:hover { background: #047857; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+.floor-bar { display: flex; align-items: center; padding: 4px 16px; background: var(--surface); border-bottom: 1px solid var(--border); gap: 3px; overflow-x: auto; display: none; }
+.floor-bar.show { display: flex; }
+.floor-tab { padding: 6px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; color: var(--text2); border: none; background: transparent; position: relative; white-space: nowrap; }
+.floor-tab:hover { color: var(--text); background: var(--surface2); }
+.floor-tab.active { color: var(--accent); background: rgba(79,125,249,0.12); font-weight: 600; }
+.floor-tab .badge { position: absolute; top: -2px; right: -6px; background: var(--accent); color: #fff; border-radius: 8px; min-width: 22px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+
+.main { flex: 1; display: flex; overflow: hidden; }
+
+.left-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+.upload-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 40px; gap: 16px; flex: 1; }
+.upload-zone.hidden { display: none; }
+.upload-box { border: 2px dashed var(--border); border-radius: 12px; padding: 40px 60px; text-align: center; cursor: pointer; transition: .2s; max-width: 520px; }
+.upload-box:hover { border-color: var(--accent); background: rgba(79,125,249,0.05); }
+.upload-box h3 { font-size: 18px; margin-bottom: 8px; }
+.upload-box p { font-size: 14px; color: var(--text2); margin-top: 4px; }
+.upload-box .highlight { color: var(--green); }
+
+.result-area { flex: 1; overflow-y: auto; padding: 12px; display: none; }
+.result-area.show { display: block; }
+.result-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding: 8px 12px; background: var(--surface2); border-radius: var(--radius); }
+.result-header h3 { font-size: 15px; }
+.result-meta { font-size: 13px; color: var(--text2); }
+
+.code-table { width: 100%; border-collapse: collapse; }
+.code-table th { text-align: left; padding: 8px 12px; font-size: 13px; color: var(--text2); font-weight: 600; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.code-table td { padding: 7px 12px; font-size: 14px; border-bottom: 1px solid rgba(46,50,68,0.5); }
+.code-table tr:hover td { background: var(--surface2); }
+.code-table .code-cell { font-family: Consolas, monospace; font-weight: 600; }
+.code-table .cat-cell { color: var(--text2); font-size: 13px; }
+
+.adj-btn { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface2); color: var(--text); cursor: pointer; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; }
+.adj-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.del-btn { opacity: 0; border: none; background: none; color: var(--red); cursor: pointer; font-size: 13px; padding: 2px 4px; }
+tr:hover .del-btn { opacity: 1; }
+
+.sidebar { width: 320px; background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.side-head { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.side-head h3 { font-size: 15px; font-weight: 600; }
+.total-badge { background: var(--green2); color: #fff; border-radius: 10px; padding: 3px 12px; font-size: 14px; font-weight: 700; }
+.summary-panel { flex: 1; overflow-y: auto; padding: 8px; }
+.summary-panel::-webkit-scrollbar { width: 4px; }
+.summary-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.cat-row { display: flex; justify-content: space-between; padding: 6px 12px; font-size: 14px; border-radius: 4px; }
+.cat-row:hover { background: var(--surface2); }
+.cat-name { color: var(--accent); font-weight: 600; }
+.cat-cnt { font-weight: 700; }
+
+.batch-section { border-top: 1px solid var(--border); padding: 8px; }
+.batch-section h4 { font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+.batch-section textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 6px 8px; border-radius: var(--radius); font-size: 13px; font-family: Consolas, monospace; resize: vertical; min-height: 50px; }
+.batch-section textarea:focus { outline: none; border-color: var(--accent); }
+.batch-btns { display: flex; gap: 4px; margin-top: 4px; }
+.batch-hint { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+.statusbar { padding: 4px 16px; background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; color: var(--text2); display: flex; gap: 16px; }
+.toast { position: fixed; bottom: 36px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 10px 20px; border-radius: var(--radius); font-size: 14px; z-index: 2000; opacity: 0; transition: .3s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.loading-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 900; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+.loading-overlay.show { display: flex; }
+.spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.empty-msg { text-align: center; padding: 40px 16px; color: var(--text2); font-size: 14px; line-height: 1.8; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">📐 门窗表统计工具</span>
+  <input type="text" class="project-input" id="projectName" value="门窗数量表" placeholder="项目名称">
+  <div class="header-actions">
+    <button class="btn btn-primary" onclick="$('dxfIn').click()">📂 上传 DXF</button>
+    <input type="file" id="dxfIn" accept=".dxf" style="display:none" onchange="uploadDXF(this)">
+    <button class="btn btn-green" onclick="exportExcel()">📊 导出Excel</button>
+  </div>
+</div>
+
+<div class="floor-bar" id="floorBar"></div>
+
+<div class="main">
+  <div class="left-panel">
+    <div class="upload-zone" id="uploadZone">
+      <div class="upload-box" onclick="$('dxfIn').click()">
+        <h3>📂 上传建筑平面图 DXF 文件</h3>
+        <p>在 AutoCAD / 天正 中: 文件 → 另存为 → 选择 DXF 格式</p>
+        <p class="highlight" style="margin-top:10px">支持单文件多楼层：自动识别 1F、2F 等楼层标注</p>
+        <p>按位置自动将门窗编号归入对应楼层</p>
+      </div>
+    </div>
+
+    <div class="result-area" id="resultArea">
+      <div class="result-header">
+        <div>
+          <h3 id="resultTitle">解析结果</h3>
+          <span class="result-meta" id="resultMeta"></span>
+        </div>
+        <button class="btn btn-sm" onclick="$('dxfIn').click()">重新上传</button>
+      </div>
+      <table class="code-table">
+        <thead><tr>
+          <th style="width:40px">#</th>
+          <th>编号</th>
+          <th>类别</th>
+          <th>洞口尺寸</th>
+          <th style="width:100px;text-align:center">数量</th>
+          <th style="width:40px"></th>
+        </tr></thead>
+        <tbody id="codeBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="side-head">
+      <h3>📊 分类汇总</h3>
+      <span class="total-badge" id="totalBadge">0</span>
+    </div>
+    <div class="summary-panel" id="summaryPanel">
+      <div class="empty-msg">上传 DXF 文件后<br>自动统计门窗数量</div>
+    </div>
+
+    <div class="batch-section">
+      <h4>手动补充 (当前楼层)</h4>
+      <textarea id="batchIn" rows="2" placeholder="编号 数量（每行一个）"></textarea>
+      <div class="batch-btns">
+        <button class="btn btn-sm btn-primary" onclick="batchAdd()">添加</button>
+        <button class="btn btn-sm" onclick="$('batchIn').value=''">清空</button>
+      </div>
+      <div class="batch-hint">格式：编号[空格]数量，不写数量默认1</div>
+    </div>
+  </div>
+</div>
+
+<div class="statusbar">
+  <span id="stInfo">请上传 DXF 文件</span>
+  <span id="stFloor">楼层: -</span>
+</div>
+
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <span style="color:var(--text);font-size:14px" id="loadingText">正在解析 DXF 文件...</span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = { floors: [], cur: -1 };
+// floors: [{name, data: {code: count}}]
+
+const CAT_ORD = ['普通门','甲级防火门','乙级防火门','丙级防火门','甲级隔热防火门','乙级隔热防火门','甲级隔声防火门','乙级隔声防火门','半玻甲级防火门','半玻乙级防火门','闸门','木质门','木质通风门','木质气密半玻门','门垛','百叶','外窗','其他'];
+
+function classifyJS(c) {
+  if (/^MIF/i.test(c)) return c.includes('(A)') ? '甲级隔热防火门' : '乙级隔热防火门';
+  if (/^MF/i.test(c)) {
+    if (/BD/i.test(c)) return c.includes('(A)') ? '半玻甲级防火门' : '半玻乙级防火门';
+    if (/PD/i.test(c)) return c.includes('(A)') ? '甲级隔声防火门' : '乙级隔声防火门';
+    if (c.includes('(A)')) return '甲级防火门';
+    if (c.includes('(B)')) return '乙级防火门';
+    if (c.includes('(C)')) return '丙级防火门';
+    return '防火门';
+  }
+  if (/^MD/i.test(c)) return '普通门'; if (/^TLQD/i.test(c)) return '木质气密半玻门';
+  if (/^TLD/i.test(c)) return '木质通风门'; if (/^TAD/i.test(c)) return '木质门';
+  if (/^DAK/i.test(c)) return '门垛'; if (/^LBY/i.test(c)) return '百叶';
+  if (/^W/i.test(c)) return '外窗'; if (/^PW/i.test(c)) return '闸门'; return '其他';
+}
+
+function dimStr(code) {
+  const m = code.match(/D(\d{2})(\d{2})/i) || code.match(/[A-Z](\d{2})(\d{2})(?:[\.\d]*)$/i);
+  if (m) return (m[1]*100) + '×' + (m[2]*100);
+  return '';
+}
+
+// ===== Upload =====
+async function uploadDXF(inp) {
+  if (!inp.files[0]) return;
+  const file = inp.files[0];
+  inp.value = '';
+
+  $('loading').classList.add('show');
+  $('loadingText').textContent = '正在解析 ' + file.name + ' ...';
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  try {
+    const r = await fetch('/upload_dxf', { method: 'POST', body: fd });
+    const d = await r.json();
+    $('loading').classList.remove('show');
+
+    if (d.error) { toast('错误: ' + d.error); return; }
+    if (!d.floors || !d.floors.length) { toast('未在文件中找到门窗编号'); return; }
+
+    // Build floors from response
+    S.floors = d.floors.map(fl => {
+      const data = {};
+      fl.codes.forEach(c => { data[c.code] = c.count; });
+      return { name: fl.name, data };
+    });
+
+    $('uploadZone').classList.add('hidden');
+    $('resultArea').classList.add('show');
+    $('floorBar').classList.add('show');
+    $('resultTitle').textContent = '解析结果 — ' + file.name;
+
+    const floorInfo = d.floor_labels_found && d.floor_labels_found.length
+      ? '检测到楼层: ' + d.floor_labels_found.join(', ')
+      : '未检测到楼层标注（合并显示）';
+    $('resultMeta').textContent = `${S.floors.length} 个楼层 | ${d.grand_total} 个门窗 | ${floorInfo}`;
+
+    renderTabs();
+    switchFloor(0);
+    toast(`解析完成: ${S.floors.length} 个楼层, ${d.grand_total} 个门窗`);
+    $('stInfo').textContent = '解析完成';
+
+  } catch (e) {
+    $('loading').classList.remove('show');
+    toast('上传失败: ' + e.message);
+  }
+}
+
+// ===== Floor Tabs =====
+function renderTabs() {
+  const bar = $('floorBar');
+  bar.innerHTML = '';
+  S.floors.forEach((f, i) => {
+    const t = document.createElement('button');
+    t.className = 'floor-tab' + (i === S.cur ? ' active' : '');
+    t.textContent = f.name;
+    const total = Object.values(f.data).reduce((s, v) => s + v, 0);
+    if (total > 0) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = total; t.appendChild(b); }
+    t.onclick = () => switchFloor(i);
+    bar.appendChild(t);
+  });
+  // "全部" tab
+  const allTab = document.createElement('button');
+  allTab.className = 'floor-tab' + (S.cur === -2 ? ' active' : '');
+  allTab.textContent = '全部楼层';
+  allTab.style.marginLeft = '8px';
+  allTab.style.borderLeft = '1px solid var(--border)';
+  allTab.style.paddingLeft = '14px';
+  const grandTotal = S.floors.reduce((s, f) => s + Object.values(f.data).reduce((a, b) => a + b, 0), 0);
+  if (grandTotal > 0) { const b = document.createElement('span'); b.className = 'badge'; b.style.background = 'var(--green2)'; b.textContent = grandTotal; allTab.appendChild(b); }
+  allTab.onclick = () => switchFloor(-2);
+  bar.appendChild(allTab);
+}
+
+function switchFloor(i) {
+  S.cur = i;
+  renderTabs();
+  renderCodes();
+  renderSummary();
+  $('stFloor').textContent = i >= 0 ? '楼层: ' + S.floors[i].name : '楼层: 全部';
+}
+
+function getCurData() {
+  if (S.cur >= 0) return S.floors[S.cur].data;
+  // "全部" mode: merge all floors
+  const merged = {};
+  S.floors.forEach(f => {
+    for (const [code, cnt] of Object.entries(f.data)) {
+      merged[code] = (merged[code] || 0) + cnt;
+    }
+  });
+  return merged;
+}
+
+// ===== Code Table =====
+function renderCodes() {
+  const body = $('codeBody');
+  const data = getCurData();
+  const entries = Object.entries(data).sort((a, b) => a[0].localeCompare(b[0]));
+  if (!entries.length) { body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text2);padding:20px">该楼层无门窗数据</td></tr>'; return; }
+
+  body.innerHTML = entries.map(([code, cnt], i) => `
+    <tr>
+      <td style="color:var(--text2)">${i + 1}</td>
+      <td class="code-cell">${code}</td>
+      <td class="cat-cell">${classifyJS(code)}</td>
+      <td style="font-size:11px;color:var(--text2)">${dimStr(code)}</td>
+      <td>
+        <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+          <button class="adj-btn" onclick="adj('${code}',-1)">−</button>
+          <span style="min-width:30px;text-align:center;font-weight:700">${cnt}</span>
+          <button class="adj-btn" onclick="adj('${code}',1)">+</button>
+        </div>
+      </td>
+      <td><button class="del-btn" onclick="del('${code}')">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+function adj(code, delta) {
+  if (S.cur < 0) return;
+  const d = S.floors[S.cur].data;
+  d[code] = Math.max(0, (d[code] || 0) + delta);
+  if (d[code] <= 0) delete d[code];
+  renderCodes(); renderSummary(); renderTabs();
+}
+function del(code) {
+  if (S.cur < 0) return;
+  delete S.floors[S.cur].data[code];
+  renderCodes(); renderSummary(); renderTabs();
+}
+
+// ===== Summary =====
+function renderSummary() {
+  const sp = $('summaryPanel');
+  const data = getCurData();
+  const total = Object.values(data).reduce((s, v) => s + v, 0);
+  $('totalBadge').textContent = total;
+  if (!total) { sp.innerHTML = '<div class="empty-msg">上传 DXF 文件后<br>自动统计门窗数量</div>'; return; }
+
+  const groups = {};
+  for (const [code, cnt] of Object.entries(data)) {
+    const cat = classifyJS(code);
+    groups[cat] = (groups[cat] || 0) + cnt;
+  }
+  let h = '';
+  CAT_ORD.forEach(cat => {
+    if (!groups[cat]) return;
+    h += `<div class="cat-row"><span class="cat-name">${cat}</span><span class="cat-cnt">${groups[cat]}</span></div>`;
+  });
+  sp.innerHTML = h;
+}
+
+// ===== Batch =====
+function batchAdd() {
+  if (S.cur < 0) { toast('请先选择一个楼层'); return; }
+  const lines = $('batchIn').value.trim().split('\n');
+  let added = 0;
+  const d = S.floors[S.cur].data;
+  lines.forEach(line => {
+    line = line.trim(); if (!line) return;
+    const m = line.match(/^(.+?)[\s,xX*×]+(\d+)\s*$/) || line.match(/^(.+?)$/);
+    if (!m) return;
+    const code = m[1].trim().toUpperCase(), count = m[2] ? parseInt(m[2]) : 1;
+    if (!code || count < 1) return;
+    d[code] = (d[code] || 0) + count;
+    added += count;
+  });
+  if (added > 0) { $('batchIn').value = ''; renderCodes(); renderSummary(); renderTabs(); toast('添加 ' + added + ' 个'); }
+  else toast('未识别到有效内容');
+}
+
+// ===== Export =====
+async function exportExcel() {
+  if (!S.floors.length) { toast('没有数据'); return; }
+  toast('生成Excel...');
+  const r = await fetch('/export', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      projectName: $('projectName').value.trim() || '门窗数量表',
+      floors: S.floors.map(f => ({ name: f.name, data: f.data }))
+    })
+  });
+  if (!r.ok) { toast('导出失败'); return; }
+  const blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = ($('projectName').value.trim() || '门窗数量表') + '.xlsx'; a.click();
+  URL.revokeObjectURL(url); toast('Excel 已下载');
+}
+
+// ===== Toast =====
+let tt;
+function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 3000); }
+</script>
+</body>
+</html>
